@@ -79,7 +79,7 @@ export default function App() {
       <header className="h-12 shrink-0 border-b border-line px-5 flex items-center justify-between">
         <button onClick={reset} className="flex items-center gap-2.5">
           <span className="h-3.5 w-3.5 rounded-[3px] bg-accent" />
-          <span className="text-sm font-semibold tracking-tight">Cutout</span>
+          <span className="text-sm font-semibold tracking-tight">BgCut</span>
         </button>
         <span className="label flex items-center gap-2">
           <span className="h-1.5 w-1.5 rounded-full bg-accent" />
