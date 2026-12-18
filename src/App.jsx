@@ -6,6 +6,7 @@ import BackgroundPicker from './components/BackgroundPicker'
 import Editor from './components/Editor'
 import { Button, Section, Shell, IconDownload, IconWand } from './components/ui'
 import { compose } from './lib/compose'
+import { fileFromUrl, readTransfer } from './lib/getImage'
 
 const STEPS = [
   ['01', 'Remove', 'AI isolates the subject'],
@@ -20,6 +21,7 @@ export default function App() {
   const [progress, setProgress] = useState({ label: '', pct: 0 })
   const [bg, setBg] = useState({ type: 'transparent' })
   const [editing, setEditing] = useState(false)
+  const [notice, setNotice] = useState('')
 
   const process = useCallback(async (file) => {
     setEditing(false)
@@ -43,15 +45,27 @@ export default function App() {
     }
   }, [])
 
-  // paste from clipboard
+  // Accepts { file } or { url } from upload, paste, drop or the link box
+  const ingest = useCallback(async (src) => {
+    setNotice('')
+    try {
+      const file = src.file ?? (await fileFromUrl(src.url))
+      process(file)
+    } catch (e) {
+      setNotice(e.message)
+    }
+  }, [process])
+
+  // Ctrl+V anywhere on the page (image or copied link), except while typing in a field
   useEffect(() => {
     const onPaste = (e) => {
-      const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'))
-      if (file) process(file)
+      if (['INPUT', 'TEXTAREA'].includes(e.target?.tagName)) return
+      const src = readTransfer(e.clipboardData)
+      if (src) { e.preventDefault(); ingest(src) }
     }
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
-  }, [process])
+  }, [ingest])
 
   // CSS preview of the chosen background (export uses canvas in compose())
   const previewStyle = useMemo(() => {
@@ -79,7 +93,7 @@ export default function App() {
       <header className="h-12 shrink-0 border-b border-line px-5 flex items-center justify-between">
         <button onClick={reset} className="flex items-center gap-2.5">
           <span className="h-3.5 w-3.5 rounded-[3px] bg-accent" />
-          <span className="text-sm font-semibold tracking-tight">BgCut</span>
+          <span className="text-sm font-semibold tracking-tight">Cutout</span>
         </button>
         <span className="label flex items-center gap-2">
           <span className="h-1.5 w-1.5 rounded-full bg-accent" />
@@ -88,6 +102,12 @@ export default function App() {
       </header>
 
       <main className="flex-1 w-full max-w-[1400px] mx-auto p-5 sm:p-8">
+        {notice && (
+          <div className="max-w-3xl mx-auto mb-6 flex items-start justify-between gap-4 rounded-md border border-line bg-panel px-4 py-3 text-sm">
+            <span className="text-red-400">{notice}</span>
+            <button onClick={() => setNotice('')} className="label hover:text-ink shrink-0">Dismiss</button>
+          </div>
+        )}
         {status === 'idle' && (
           <div className="max-w-3xl mx-auto pt-6 sm:pt-14">
             <h1 className="text-4xl sm:text-5xl font-semibold tracking-tight leading-[1.05]">
@@ -98,7 +118,7 @@ export default function App() {
             <p className="text-mute mt-5 max-w-xl leading-relaxed">
               Upload a photo, refine the edges, export a clean PNG. No account, no upload, no limits.
             </p>
-            <div className="mt-10"><Dropzone onFile={process} /></div>
+            <div className="mt-10"><Dropzone onSource={ingest} /></div>
             <dl className="mt-10 grid sm:grid-cols-3 border-t border-line">
               {STEPS.map(([n, t, d]) => (
                 <div key={n} className="py-5 sm:pr-6 sm:[&:not(:first-child)]:pl-6 sm:[&:not(:first-child)]:border-l border-line">
